@@ -15,7 +15,11 @@ app.use(helmet());
 
 // HTTP request logging (skip in test environments)
 if (process.env.NODE_ENV !== "test") {
-  app.use(morgan("dev"));
+  app.use(
+    morgan("dev", {
+      skip: (req) => req.originalUrl.split("?")[0] === "/api/github/oauth/callback",
+    })
+  );
 }
 
 // CORS — restrict to the configured frontend origin
@@ -90,6 +94,8 @@ const invitationRoutes    = require("./routes/invitation.routes");
 const taskRoutes          = require("./routes/task.routes");
 const projectFolderRoutes = require("./routes/projectFolder.routes");
 const projectFileRoutes   = require("./routes/projectFile.routes");
+const chatRoutes          = require("./routes/chat.routes");
+const githubRoutes        = require("./routes/github.routes");
 
 // ============================================================
 // REGISTER ROUTES
@@ -112,6 +118,9 @@ app.use("/api/invitations",      invitationRoutes);
 app.use("/api/tasks",            taskRoutes);
 app.use("/api/project-folders",  projectFolderRoutes);
 app.use("/api/project-files",    projectFileRoutes);
+app.use("/api/chat",             chatRoutes);
+app.use("/api/github/oauth",     authLimiter);
+app.use("/api/github",           githubRoutes);
 
 // ============================================================
 // HEALTH CHECK

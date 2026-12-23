@@ -6,6 +6,7 @@ const Project = require("../models/Project");
 const Admin = require("../models/Admin");
 const Invitation = require("../models/Invitation");
 const Task = require("../models/Task");
+const chatService = require("../services/projectChat.service");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
@@ -461,6 +462,7 @@ exports.createTeacher = async (req, res) => {
 // =====================================================
 
 exports.createProject = async (req, res) => {
+  let session;
   try {
     const {
       title,
@@ -612,32 +614,33 @@ exports.createProject = async (req, res) => {
     // Create Admin project
     // ------------------------------------------
 
-    const project = await Project.create({
-      title: cleanTitle,
-      description: cleanDescription,
-      category: cleanCategory,
-      requiredSkills: cleanSkills,
-      teamSize: parsedTeamSize,
-      mentor: teacher._id,
-
-      // Admin-created project has no student owner
-      owner: null,
-
-      // Admin profile
-      createdBy: admin?._id || null,
-
-      // Identify project creator type
-      projectType: "Admin",
-
-      // Students become members after accepting
-      // collaboration invitations
-      members: [],
-
-      startDate: parsedStartDate,
-      endDate: parsedEndDate,
-
-      status: "Open",
-      isActive: true,
+    session = await mongoose.startSession();
+    let project;
+    await session.withTransaction(async () => {
+      const [createdProject] = await Project.create(
+        [
+          {
+            title: cleanTitle,
+            description: cleanDescription,
+            category: cleanCategory,
+            requiredSkills: cleanSkills,
+            teamSize: parsedTeamSize,
+            mentor: teacher._id,
+            owner: null,
+            createdBy: admin?._id || null,
+            createdByUser: req.user._id,
+            projectType: "Admin",
+            members: [],
+            startDate: parsedStartDate,
+            endDate: parsedEndDate,
+            status: "Open",
+            isActive: true,
+          },
+        ],
+        { session }
+      );
+      project = createdProject;
+      await chatService.syncProjectGroupConversation(project, session);
     });
 
     return res.status(201).json({
@@ -649,10 +652,23 @@ exports.createProject = async (req, res) => {
   } catch (error) {
     console.error("Admin Create Project Error:", error);
 
+    if (
+      error.code === 20 ||
+      error.message?.includes("Transaction numbers are only allowed")
+    ) {
+      return res.status(503).json({
+        success: false,
+        message:
+          "Project creation requires MongoDB transaction support. Configure MongoDB as a replica set and retry.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  } finally {
+    if (session) await session.endSession();
   }
 };
 

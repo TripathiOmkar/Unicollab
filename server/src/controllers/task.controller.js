@@ -36,7 +36,10 @@ exports.getMyTasks = async (req, res) => {
           message: "Student profile not found.",
         });
       }
-      const activeProjects = await Project.find({ isActive: true }).select("_id");
+      const activeProjects = await Project.find({
+        isActive: true,
+        $or: [{ owner: student._id }, { members: student._id }],
+      }).select("_id");
       filter = {
         assignedTo: student._id,
         projectId: { $in: activeProjects.map((project) => project._id) },

@@ -1,16 +1,21 @@
 const mongoose = require("mongoose");
 
 const Project = require("../models/Project");
+const ProjectMembership = require("../models/ProjectMembership");
 const Student = require("../models/Student");
 const Teacher = require("../models/Teacher");
 const Task = require("../models/Task");
 const Invitation = require("../models/Invitation");
+const chatService = require("../services/projectChat.service");
+const githubIntegrationService = require("../services/githubIntegration.service");
+const { revokeProjectChatAccess } = require("../socket/chat.socket");
 
 // ==========================================
 // CREATE PROJECT BY STUDENT
 // ==========================================
 
 exports.createProject = async (req, res) => {
+  let session;
   try {
     const {
       title,
@@ -184,40 +189,40 @@ exports.createProject = async (req, res) => {
     // 11. CREATE PROJECT
     // ==========================================
 
-    const project = await Project.create({
-      title: cleanTitle,
-      description: cleanDescription,
-      category,
-      requiredSkills: cleanSkills,
-      teamSize: parsedTeamSize,
-
-      // Student is the project owner
-      owner: student._id,
-
-      // Teacher mentor
-      mentor: teacher._id,
-
-      // Admin did not create this project
-      createdBy: null,
-
-      // Identify creator type
-      projectType: "Student",
-
-      // No collaborators initially
-      members: [],
-
-      startDate: start,
-      endDate: end,
-
-      status: "Open",
-      isActive: true,
+    session = await mongoose.startSession();
+    let project;
+    await session.withTransaction(async () => {
+      const [createdProject] = await Project.create(
+        [
+          {
+            title: cleanTitle,
+            description: cleanDescription,
+            category,
+            requiredSkills: cleanSkills,
+            teamSize: parsedTeamSize,
+            owner: student._id,
+            createdByUser: req.user._id,
+            mentor: teacher._id,
+            createdBy: null,
+            projectType: "Student",
+            members: [],
+            startDate: start,
+            endDate: end,
+            status: "Open",
+            isActive: true,
+          },
+        ],
+        { session }
+      );
+      project = createdProject;
+      await chatService.syncProjectGroupConversation(project, session);
     });
 
     // ==========================================
     // 12. POPULATE RESPONSE
     // ==========================================
 
-    const createdProject = await Project.findById(project._id)
+    const populatedProject = await Project.findById(project._id)
       .populate("owner")
       .populate("mentor");
 
@@ -228,15 +233,28 @@ exports.createProject = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Project created successfully.",
-      data: createdProject,
+      data: populatedProject,
     });
   } catch (error) {
     console.error("Create Project Error:", error);
+
+    if (
+      error.code === 20 ||
+      error.message?.includes("Transaction numbers are only allowed")
+    ) {
+      return res.status(503).json({
+        success: false,
+        message:
+          "Project creation requires MongoDB transaction support. Configure MongoDB as a replica set and retry.",
+      });
+    }
 
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
     });
+  } finally {
+    if (session) await session.endSession();
   }
 };
 
@@ -663,5 +681,211 @@ exports.getProjectProgress = async (req, res) => {
       success: false,
       message: "Internal Server Error.",
     });
+  }
+};
+
+class ProjectMembershipError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+exports.removeProjectMember = async (req, res) => {
+  let session;
+  let removedUserId = null;
+  let shouldRevokeAccess = false;
+  let githubCollaboratorSyncStatus = null;
+
+  try {
+    const { projectId, studentId } = req.params;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(projectId) ||
+      !mongoose.Types.ObjectId.isValid(studentId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid project and student IDs are required.",
+      });
+    }
+
+    session = await mongoose.startSession();
+    let responseData;
+    let responseMessage;
+
+    await session.withTransaction(async () => {
+      const project = await Project.findOne({
+        _id: projectId,
+        isActive: true,
+      }).session(session);
+
+      if (!project) {
+        throw new ProjectMembershipError(404, "Project not found or inactive.");
+      }
+
+      const creatorUserId = await chatService.resolveProjectCreatorUserId(
+        project,
+        session
+      );
+      if (
+        !creatorUserId ||
+        creatorUserId.toString() !== req.user._id.toString()
+      ) {
+        throw new ProjectMembershipError(
+          403,
+          "Only the project creator can remove members."
+        );
+      }
+
+      const student = await Student.findById(studentId).session(session);
+      if (!student) {
+        throw new ProjectMembershipError(404, "Student not found.");
+      }
+
+      const isCreator =
+        student.userId.toString() === creatorUserId.toString() ||
+        (project.owner &&
+          project.owner.toString() === student._id.toString());
+
+      if (isCreator) {
+        throw new ProjectMembershipError(
+          400,
+          "The project creator cannot be removed."
+        );
+      }
+
+      const isActiveMember = project.members.some(
+        (member) => member.toString() === student._id.toString()
+      );
+
+      if (!isActiveMember) {
+        const membership = await ProjectMembership.findOne({
+          projectId: project._id,
+          studentId: student._id,
+        }).session(session);
+
+        if (membership?.status === "Removed") {
+          removedUserId = student.userId;
+          shouldRevokeAccess = true;
+          responseData = {
+            projectId: project._id,
+            studentId: student._id,
+            membershipStatus: "Removed",
+            alreadyRemoved: true,
+          };
+          responseMessage = "Student has already been removed from this project.";
+          return;
+        }
+
+        throw new ProjectMembershipError(
+          404,
+          "Student is not an active member of this project."
+        );
+      }
+
+      project.members.pull(student._id);
+      await project.save({ session });
+
+      const removedAt = new Date();
+      await ProjectMembership.findOneAndUpdate(
+        {
+          projectId: project._id,
+          studentId: student._id,
+        },
+        {
+          $set: {
+            status: "Removed",
+            removedAt,
+            removedBy: req.user._id,
+          },
+          $setOnInsert: {
+            joinedAt: null,
+          },
+        },
+        {
+          new: true,
+          upsert: true,
+          runValidators: true,
+          session,
+        }
+      );
+      await chatService.syncProjectGroupConversation(project, session);
+      const githubSyncJob =
+        await githubIntegrationService.enqueueMemberProjectAccess(
+          project,
+          student.userId,
+          false,
+          session
+        );
+      githubCollaboratorSyncStatus = githubSyncJob?.status || null;
+
+      await Invitation.updateMany(
+        {
+          projectId: project._id,
+          receiver: student._id,
+          status: "Pending",
+        },
+        {
+          $set: {
+            status: "Rejected",
+            responseDate: removedAt,
+          },
+        },
+        { session }
+      );
+
+      responseData = {
+        projectId: project._id,
+        studentId: student._id,
+        membershipStatus: "Removed",
+        removedAt,
+      };
+      responseMessage = "Project member removed successfully.";
+      removedUserId = student.userId;
+      shouldRevokeAccess = true;
+    });
+
+    if (shouldRevokeAccess && removedUserId) {
+      await revokeProjectChatAccess(projectId, removedUserId);
+    }
+    if (githubCollaboratorSyncStatus === "pending") {
+      githubIntegrationService.wakeGitHubSyncWorker();
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: responseMessage,
+      data: {
+        ...responseData,
+        githubCollaboratorSyncStatus,
+      },
+    });
+  } catch (error) {
+    if (error instanceof ProjectMembershipError) {
+      return res.status(error.status).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    if (
+      error.code === 20 ||
+      error.message?.includes("Transaction numbers are only allowed")
+    ) {
+      return res.status(503).json({
+        success: false,
+        message:
+          "Removing a project member requires MongoDB transaction support. Configure MongoDB as a replica set and retry.",
+      });
+    }
+
+    console.error("Remove Project Member Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to remove the project member.",
+    });
+  } finally {
+    if (session) await session.endSession();
   }
 };

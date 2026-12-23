@@ -1,7 +1,11 @@
 const Invitation = require("../models/Invitation");
 const Project = require("../models/Project");
+const ProjectMembership = require("../models/ProjectMembership");
 const Student = require("../models/Student");
 const mongoose = require("mongoose");
+const chatService = require("../services/projectChat.service");
+const githubIntegrationService = require("../services/githubIntegration.service");
+const { notifyProjectChatMemberAdded } = require("../socket/chat.socket");
 
 exports.getAllInvitations = async (_req, res) => {
   try {
@@ -488,6 +492,7 @@ exports.acceptInvitation = async (req, res) => {
     session = await mongoose.startSession();
     let invitationData;
     let wasAlreadyMember = false;
+    let githubCollaboratorSyncStatus = null;
     await session.withTransaction(async () => {
       const student = await Student.findOne({ userId: req.user._id }).session(session);
       if (!student) {
@@ -527,11 +532,51 @@ exports.acceptInvitation = async (req, res) => {
         await project.save({ session });
       }
 
+      const existingMembership = await ProjectMembership.findOne({
+        projectId: project._id,
+        studentId: student._id,
+      }).session(session);
+      const membershipUpdate = {
+        status: "Active",
+        removedAt: null,
+        removedBy: null,
+      };
+      if (!existingMembership || existingMembership.status !== "Active") {
+        membershipUpdate.joinedAt = new Date();
+      }
+      await ProjectMembership.findOneAndUpdate(
+        {
+          projectId: project._id,
+          studentId: student._id,
+        },
+        { $set: membershipUpdate },
+        {
+          new: true,
+          upsert: true,
+          runValidators: true,
+          session,
+        }
+      );
+      await chatService.syncProjectGroupConversation(project, session);
+      const githubSyncJob =
+        await githubIntegrationService.enqueueMemberProjectAccess(
+          project,
+          req.user._id,
+          true,
+          session
+        );
+      githubCollaboratorSyncStatus = githubSyncJob?.status || null;
+
       invitation.status = "Accepted";
       invitation.responseDate = new Date();
       await invitation.save({ session });
       invitationData = invitation.toObject();
     });
+
+    notifyProjectChatMemberAdded(invitationData.projectId, req.user._id);
+    if (githubCollaboratorSyncStatus === "pending") {
+      githubIntegrationService.wakeGitHubSyncWorker();
+    }
 
     return res.status(200).json({
       success: true,
@@ -539,6 +584,7 @@ exports.acceptInvitation = async (req, res) => {
         ? "You are already a collaborator on this project."
         : "Invitation accepted. You are now a collaborator.",
       data: invitationData,
+      githubCollaboratorSyncStatus,
     });
   } catch (error) {
     if (error instanceof InvitationWorkflowError) {

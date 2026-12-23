@@ -13,6 +13,7 @@ const {
   updateProject,
   archiveProject,
   updateProjectGithubRepo,
+  removeProjectMember,
 } = require("../controllers/project.controller");
 
 // CREATE PROJECT — Student only
@@ -28,6 +29,13 @@ router.get(
   "/",
   authMiddleware,
   getAllProjects
+);
+
+router.delete(
+  "/:projectId/members/:studentId",
+  authMiddleware,
+  projectMember,
+  removeProjectMember
 );
 
 // UPDATE PROJECT GITHUB REPOSITORY

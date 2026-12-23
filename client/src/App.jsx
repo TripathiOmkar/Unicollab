@@ -13,6 +13,7 @@ import {
 import {
   FiBookOpen,
   FiClipboard,
+  FiGithub,
   FiHome,
   FiMenu,
   FiUsers,
@@ -20,6 +21,7 @@ import {
   FiUserPlus,
   FiX,
 } from 'react-icons/fi';
+import ProjectChat from './ProjectChat.jsx';
 import './App.css';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -1973,12 +1975,28 @@ function ProjectDetailView({ user }) {
   const [invitationFeedback, setInvitationFeedback] = useState('');
   const [invitationFeedbackIsError, setInvitationFeedbackIsError] = useState(false);
   const [githubRepoUrl, setGithubRepoUrl] = useState('');
-  const [githubFeedback, setGithubFeedback] = useState('');
+  const [githubFeedback, setGithubFeedback] = useState(() => {
+    const status = new URLSearchParams(window.location.search).get('github');
+    return status === 'connected'
+      ? 'GitHub account connected.'
+      : status === 'error'
+        ? 'GitHub could not connect. Please try again.'
+        : '';
+  });
+  const [githubFeedbackIsError, setGithubFeedbackIsError] = useState(
+    () => new URLSearchParams(window.location.search).get('github') === 'error',
+  );
+  const [githubIntegrationStatus, setGithubIntegrationStatus] = useState(null);
+  const [githubStatusLoading, setGithubStatusLoading] = useState(false);
+  const [githubAction, setGithubAction] = useState('');
   const [projectEditForm, setProjectEditForm] = useState(null);
   const [projectFeedback, setProjectFeedback] = useState('');
   const [projectFeedbackIsError, setProjectFeedbackIsError] = useState(false);
   const [actionFeedback, setActionFeedback] = useState('');
   const [actionFeedbackIsError, setActionFeedbackIsError] = useState(false);
+  const [memberActionInProgress, setMemberActionInProgress] = useState('');
+  const [memberFeedback, setMemberFeedback] = useState('');
+  const [memberFeedbackIsError, setMemberFeedbackIsError] = useState(false);
   const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
   const [folderForm, setFolderForm] = useState({ name: '', parentFolder: '' });
@@ -1996,6 +2014,19 @@ function ProjectDetailView({ user }) {
     dueDate: '',
   });
   const [taskSubmitting, setTaskSubmitting] = useState(false);
+
+  const projectCreatorUserId =
+    project?.createdByUser?._id ||
+    project?.createdByUser ||
+    project?.createdBy?.userId ||
+    project?.owner?.userId;
+  const currentUserId = user.id || user._id;
+  const isProjectCreator = Boolean(
+    project &&
+      ((projectCreatorUserId &&
+        projectCreatorUserId.toString() === currentUserId?.toString()) ||
+        (user.role === 'student' && studentProfile?._id === project.owner?._id)),
+  );
 
   const loadProjectData = useCallback(async () => {
     setProjectLoadError('');
@@ -2038,6 +2069,43 @@ function ProjectDetailView({ user }) {
         setStudentProfile(loadedStudentProfile);
       }
 
+      const loadedCreatorUserId =
+        loadedProject?.createdByUser?._id ||
+        loadedProject?.createdByUser ||
+        loadedProject?.createdBy?.userId ||
+        loadedProject?.owner?.userId;
+      const isLoadedProjectCreator =
+        (loadedCreatorUserId &&
+          loadedCreatorUserId.toString() === currentUserId?.toString()) ||
+        (user.role === 'student' &&
+          loadedStudentProfile?._id === loadedProject?.owner?._id);
+      const isLoadedProjectMember =
+        user.role === 'student' &&
+        Boolean(
+          loadedStudentProfile?._id &&
+            (loadedProject?.owner?._id === loadedStudentProfile._id ||
+              loadedProject?.members?.some(
+                (member) => member._id === loadedStudentProfile._id,
+              )),
+        );
+      if (isLoadedProjectCreator || isLoadedProjectMember) {
+        setGithubStatusLoading(true);
+        try {
+          const githubStatusRes = await api.get(
+            `/api/github/projects/${id}/status`,
+            { headers: getAuthHeaders() },
+          );
+          setGithubIntegrationStatus(githubStatusRes.data?.data || null);
+        } catch (error) {
+          setGithubFeedback(getErrorMessage(error));
+          setGithubFeedbackIsError(true);
+        } finally {
+          setGithubStatusLoading(false);
+        }
+      } else {
+        setGithubIntegrationStatus(null);
+      }
+
       const members = [
         ...(loadedProject?.owner ? [loadedProject.owner] : []),
         ...(loadedProject?.members || []),
@@ -2073,7 +2141,22 @@ function ProjectDetailView({ user }) {
       console.error('Project detail load failed:', error);
       setProjectLoadError(getErrorMessage(error));
     }
-  }, [id, user.role]);
+  }, [currentUserId, id, user.role]);
+
+  const loadGitHubStatus = useCallback(async () => {
+    setGithubStatusLoading(true);
+    try {
+      const response = await api.get(`/api/github/projects/${id}/status`, {
+        headers: getAuthHeaders(),
+      });
+      setGithubIntegrationStatus(response.data?.data || null);
+    } catch (error) {
+      setGithubFeedback(getErrorMessage(error));
+      setGithubFeedbackIsError(true);
+    } finally {
+      setGithubStatusLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -2084,6 +2167,19 @@ function ProjectDetailView({ user }) {
     });
     return () => { active = false; };
   }, [id, loadProjectData]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const callbackStatus = url.searchParams.get('github');
+    if (callbackStatus !== 'connected' && callbackStatus !== 'error') return;
+
+    url.searchParams.delete('github');
+    window.history.replaceState(
+      {},
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, []);
 
   const handleTaskChange = (field) => (event) => {
     setTaskForm((prev) => ({ ...prev, [field]: event.target.value }));
@@ -2238,8 +2334,76 @@ function ProjectDetailView({ user }) {
       );
       setGithubRepoUrl(response.data?.data?.githubRepoUrl || '');
       setGithubFeedback(response.data?.message || 'Repository link saved.');
+      setGithubFeedbackIsError(false);
     } catch (error) {
       setGithubFeedback(getErrorMessage(error));
+      setGithubFeedbackIsError(true);
+    }
+  };
+
+  const handleConnectGitHub = async () => {
+    setGithubAction('connecting');
+    setGithubFeedback('');
+    try {
+      const response = await api.post(
+        '/api/github/oauth/start',
+        { returnPath: `/projects/${id}` },
+        { headers: getAuthHeaders() },
+      );
+      window.location.assign(response.data.data.authorizationUrl);
+    } catch (error) {
+      setGithubFeedback(getErrorMessage(error));
+      setGithubFeedbackIsError(true);
+      setGithubAction('');
+    }
+  };
+
+  const handleDisconnectGitHub = async () => {
+    if (
+      !window.confirm(
+        'Disconnect your GitHub account? Existing repository collaborators may remain until the account is reconnected and pending access changes can be synchronized.',
+      )
+    ) {
+      return;
+    }
+    setGithubAction('disconnecting');
+    setGithubFeedback('');
+    try {
+      const response = await api.delete('/api/github/account', {
+        headers: getAuthHeaders(),
+      });
+      setGithubFeedback(response.data?.message || 'GitHub account disconnected.');
+      setGithubFeedbackIsError(false);
+      await loadGitHubStatus();
+    } catch (error) {
+      setGithubFeedback(getErrorMessage(error));
+      setGithubFeedbackIsError(true);
+    } finally {
+      setGithubAction('');
+    }
+  };
+
+  const handleCreateGitHubRepository = async () => {
+    setGithubAction('creating');
+    setGithubFeedback('');
+    try {
+      const response = await api.post(
+        `/api/github/projects/${id}/repository`,
+        {},
+        { headers: getAuthHeaders() },
+      );
+      const repository = response.data?.data;
+      setGithubRepoUrl(repository?.url || '');
+      setGithubFeedback(
+        `Private repository created. ${repository?.pendingCollaborators || 0} collaborator access update(s) are queued.`,
+      );
+      setGithubFeedbackIsError(false);
+      await loadGitHubStatus();
+    } catch (error) {
+      setGithubFeedback(getErrorMessage(error));
+      setGithubFeedbackIsError(true);
+    } finally {
+      setGithubAction('');
     }
   };
 
@@ -2281,6 +2445,34 @@ function ProjectDetailView({ user }) {
     } catch (error) {
       setProjectFeedback(getErrorMessage(error));
       setProjectFeedbackIsError(true);
+    }
+  };
+
+  const handleRemoveProjectMember = async (student) => {
+    if (
+      !window.confirm(
+        `Remove ${student.name} from this project? Their project access will be revoked.`
+      )
+    ) {
+      return;
+    }
+    if (memberActionInProgress) return;
+
+    setMemberActionInProgress(student._id);
+    setMemberFeedback('');
+    try {
+      const response = await api.delete(
+        `/api/projects/${id}/members/${student._id}`,
+        { headers: getAuthHeaders() },
+      );
+      setMemberFeedback(response.data?.message || 'Project member removed.');
+      setMemberFeedbackIsError(false);
+      await loadProjectData();
+    } catch (error) {
+      setMemberFeedback(getErrorMessage(error));
+      setMemberFeedbackIsError(true);
+    } finally {
+      setMemberActionInProgress('');
     }
   };
 
@@ -2390,6 +2582,15 @@ function ProjectDetailView({ user }) {
   const canInvite =
     (user.role === 'admin' && project.projectType === 'Admin') ||
     (user.role === 'student' && studentProfile?._id === project.owner?._id);
+  const isActiveProjectMember =
+    user.role === 'student' &&
+    Boolean(
+      studentProfile?._id &&
+        projectStudents.some((student) => student._id === studentProfile._id),
+    );
+  const canAccessGitHubIntegration =
+    isProjectCreator || isActiveProjectMember;
+  const canRemoveProjectMembers = isProjectCreator;
   const rootFolders = folders.filter((folder) => !folder.parentFolder);
   const childFolders = folders.filter((folder) => folder.parentFolder);
 
@@ -2458,6 +2659,11 @@ function ProjectDetailView({ user }) {
           </div>
           <span className="status-badge active">{projectStudents.length} {projectStudents.length === 1 ? 'person' : 'people'}</span>
         </div>
+        {memberFeedback && (
+          <p className={`message ${memberFeedbackIsError ? 'error' : 'success'}`} role="status">
+            {memberFeedback}
+          </p>
+        )}
         {projectStudents.length ? (
           <div className="management-list">
             {projectStudents.map((student) => {
@@ -2471,6 +2677,16 @@ function ProjectDetailView({ user }) {
                   <span className={`status-badge ${isOwner ? 'active' : 'success'}`}>
                     {isOwner ? 'Project owner' : 'Project member'}
                   </span>
+                  {canRemoveProjectMembers && !isOwner && (
+                    <button
+                      type="button"
+                      className="ghost-btn small"
+                      disabled={Boolean(memberActionInProgress)}
+                      onClick={() => handleRemoveProjectMember(student)}
+                    >
+                      {memberActionInProgress === student._id ? 'Removing…' : 'Remove member'}
+                    </button>
+                  )}
                 </article>
               );
             })}
@@ -2479,6 +2695,14 @@ function ProjectDetailView({ user }) {
           <p className="empty-state">No student members have joined this project yet.</p>
         )}
       </section>
+
+      <ProjectChat
+        projectId={id}
+        user={user}
+        token={getStoredToken()}
+        api={api}
+        getAuthHeaders={getAuthHeaders}
+      />
 
       {canInvite && (
         <section className="panel">
@@ -2575,11 +2799,83 @@ function ProjectDetailView({ user }) {
             />
             <button className="primary-btn" type="submit">Save repository</button>
           </form>
-          {project.githubRepoUrl && (
+          {project.githubRepoUrl && !canAccessGitHubIntegration && (
             <p><a href={project.githubRepoUrl} target="_blank" rel="noreferrer">Open repository</a></p>
           )}
+        </section>
+      )}
+
+      {canAccessGitHubIntegration && (
+        <section className="panel github-integration">
+          <h3>GitHub account integration</h3>
+          <p className="muted-copy">
+            Connect your GitHub account so the project creator can grant you
+            collaborator access to the private project repository.
+          </p>
+          {githubStatusLoading ? (
+            <p className="muted-text" role="status">Loading GitHub connection…</p>
+          ) : (
+            <div className="action-row">
+              {githubIntegrationStatus?.account?.connected ? (
+                <>
+                  <span className="status-badge success">
+                    Connected as {githubIntegrationStatus.account.login}
+                  </span>
+                  <button
+                    className="ghost-btn small"
+                    type="button"
+                    onClick={handleDisconnectGitHub}
+                    disabled={Boolean(githubAction)}
+                  >
+                    {githubAction === 'disconnecting' ? 'Disconnecting…' : 'Disconnect GitHub'}
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="primary-btn"
+                  type="button"
+                  onClick={handleConnectGitHub}
+                  disabled={Boolean(githubAction)}
+                >
+                  <FiGithub aria-hidden="true" />
+                  {githubAction === 'connecting' ? 'Connecting…' : 'Connect GitHub'}
+                </button>
+              )}
+              {githubIntegrationStatus?.repository?.url || project.githubRepoUrl ? (
+                <a
+                  className="secondary-btn"
+                  href={githubIntegrationStatus?.repository?.url || project.githubRepoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open project repository
+                </a>
+              ) : isProjectCreator ? (
+                <button
+                  className="primary-btn"
+                  type="button"
+                  onClick={handleCreateGitHubRepository}
+                  disabled={
+                    !githubIntegrationStatus?.account?.connected ||
+                    Boolean(githubAction)
+                  }
+                >
+                  {githubAction === 'creating' ? 'Creating repository…' : 'Create private repository'}
+                </button>
+              ) : (
+                <span className="muted-text">The project creator has not connected a repository yet.</span>
+              )}
+            </div>
+          )}
+          {githubIntegrationStatus?.sync && (
+            <p className="muted-text">
+              Collaborator sync: {githubIntegrationStatus.sync.pending || 0} pending,{' '}
+              {githubIntegrationStatus.sync.waiting_for_account || 0} waiting for GitHub accounts,{' '}
+              {githubIntegrationStatus.sync.failed || 0} failed.
+            </p>
+          )}
           {githubFeedback && (
-            <p className={`message ${githubFeedback.includes('valid GitHub') || githubFeedback.startsWith('Failed') ? 'error' : 'success'}`}>
+            <p className={`message ${githubFeedbackIsError ? 'error' : 'success'}`} role="status">
               {githubFeedback}
             </p>
           )}

@@ -79,6 +79,12 @@ const projectSchema = new mongoose.Schema(
       default: null,
     },
 
+    createdByUser: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     projectType: {
       type: String,
       enum: ["Student", "Admin"],
@@ -129,6 +135,51 @@ const projectSchema = new mongoose.Schema(
         },
         message: "Please provide a valid GitHub repository URL.",
       },
+    },
+
+    githubRepositoryId: {
+      type: Number,
+      default: null,
+    },
+
+    githubRepositoryName: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    githubRepositoryOwnerId: {
+      type: Number,
+      default: null,
+    },
+
+    githubRepositoryOwnerLogin: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    githubRepositoryPrivate: {
+      type: Boolean,
+      default: false,
+    },
+
+    githubRepositoryDefaultBranch: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    githubRepositoryProvisioningKey: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
+    githubRepositoryProvisioningUntil: {
+      type: Date,
+      default: null,
+      select: false,
     },
   },
   {
