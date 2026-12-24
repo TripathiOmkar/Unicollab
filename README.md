@@ -1,9 +1,8 @@
 # UniCollab – Smart Student Collaboration Platform
 
-A full-stack platform for managing campus projects and student collaboration.
-It brings student, teacher, and admin workflows together with project
-invitations, task tracking, team chat, project files, and optional GitHub
-repository collaboration.
+UniCollab is a MERN-based student collaboration platform for project management,
+team invitations, task tracking, real-time communication, and GitHub
+integration. Its product focus is **Complementary Skill-Based Team Formation**.
 
 **Product focus:** Complementary Skill-Based Team Formation.
 
