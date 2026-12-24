@@ -29,7 +29,7 @@ const removeLegacyStudentEmailIndex = async () => {
 };
 
 // ============================================================
-// CONNECT TO MONGODB ATLAS
+// CONNECT TO MONGODB
 // ============================================================
 
 const connectDB = async () => {
@@ -40,7 +40,7 @@ const connectDB = async () => {
 
   try {
     await mongoose.connect(process.env.MONGO_URI, {
-      // Atlas-safe defaults
+      // Fail fast on connection issues and keep the pool bounded.
       serverSelectionTimeoutMS: 10000,  // 10 s — fail fast on bad URI
       socketTimeoutMS: 45000,           // keep connection alive
       maxPoolSize: 10,

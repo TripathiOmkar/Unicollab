@@ -1,250 +1,317 @@
-# 🎓 Campus Talent Platform
+# UniCollab – Smart Student Collaboration Platform
 
-### A full-stack campus project management app with role-based access for Admins, Teachers and Students
+A full-stack platform for managing campus projects and student collaboration.
+It brings student, teacher, and admin workflows together with project
+invitations, task tracking, team chat, project files, and optional GitHub
+repository collaboration.
 
-![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
-![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
-![JWT](https://img.shields.io/badge/Auth-JWT-black)
+**Product focus:** Complementary Skill-Based Team Formation.
 
-Campus Talent Platform helps a college manage student projects end to end. Admins set up students, teachers and projects. Students create projects and accept invitations. Teachers mentor projects and assign tasks. Every action is protected by role-based access control.
+> **Feature status:** Student profiles store skills and projects store required
+> skills. In the current code, project owners select invitation candidates
+> manually; there is not yet an implemented complementary-skill scoring or
+> automatic team-formation algorithm. The product focus describes the intended
+> direction, not a feature currently available in the application.
 
----
+[![React](https://img.shields.io/badge/React-19-149ECA?logo=react)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite)](https://vite.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs)](https://nodejs.org/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb)](https://www.mongodb.com/)
+[![Socket.IO](https://img.shields.io/badge/Realtime-Socket.IO-010101?logo=socketdotio)](https://socket.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## ✨ Features
+## Features
 
-- 🔐 **JWT authentication** with three roles: Admin, Teacher, Student
-- 👨‍💼 **Admin dashboard:** statistics, plus creating and managing students, teachers and projects
-- 🎓 **Student workspace:** create projects, accept invitations, update task status
-- 👩‍🏫 **Teacher tools:** mentor projects, create and manage tasks
-- ✉️ **Invitation system** for adding people to projects
-- ✅ **Task tracking** with "my tasks" and admin-wide views
-- ☁️ **Optional file uploads** through Cloudinary
-- 🛡️ **Security basics:** rate-limited auth endpoints, no stack traces in production errors, and a one-time admin setup
+- **Role-based access:** separate admin, teacher, and student experiences using
+  the existing JWT authentication.
+- **Student and teacher management:** maintain accounts, profile details, and
+  student/teacher skills.
+- **Project workflow:** create and manage projects, mentors, required skills,
+  dates, status, and team size.
+- **Invitations and membership:** invite students, accept or reject invitations,
+  and manage active project membership.
+- **Project team management:** project creators can view their teams and remove
+  accepted members; protected project resources enforce current membership.
+- **Tasks and progress:** assign and track project tasks, with project and
+  personal task views.
+- **Real-time team chat:** project group conversations and private
+  member-to-member conversations, with persisted messages and membership-aware
+  access.
+- **Project files and folders:** organize project files; Cloudinary is optional
+  for uploads.
+- **Optional GitHub App integration:** connect a GitHub account, create a
+  private project repository, and synchronize active project members as
+  repository collaborators.
+- **Project discovery:** browse, search, and filter projects by title, category,
+  skills, and status.
 
-<!--
-OPTIONAL: Add screenshots after you take them, then remove these comment lines.
+### Complementary Skill-Based Team Formation
 
-## 🖼️ Screenshots
+The platform already captures skills on student profiles and required skills on
+projects, providing a foundation for skill-aware collaboration. At present,
+these fields are available to users, but candidate invitations are not ranked
+or automatically composed by skill complementarity. An automatic matching
+algorithm should be described as a future enhancement until it is implemented
+and tested.
 
-| Admin Dashboard | Student View |
-|---|---|
-| ![Admin](screenshots/admin.png) | ![Student](screenshots/student.png) |
--->
+## Architecture
 
----
-
-## 👥 User Roles
-
-| Role | What they can do |
-|---|---|
-| **Admin** | Create students, teachers and projects. View all data. |
-| **Teacher** | Mentor projects. Create and manage tasks. |
-| **Student** | Create projects. Accept invitations. Update task status. |
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React, Vite, Bootstrap, react-icons |
-| **Backend** | Node.js, Express.js |
-| **Database** | MongoDB Atlas with Mongoose |
-| **Auth & Security** | JWT, role-based middleware, rate limiting |
-| **File storage** | Cloudinary (optional) |
-
----
-
-## 📂 Project Structure
-
+```text
+React 19 + Vite browser client
+    ├── REST API requests (Axios + JWT)
+    └── Real-time chat (Socket.IO client)
+                 │
+                 ▼
+Node.js + Express 5 API and Socket.IO server
+    ├── Routes → controllers → services
+    ├── JWT authentication and authorization middleware
+    ├── Mongoose models and MongoDB transactions
+    └── Optional Cloudinary and GitHub API integrations
+                 │
+                 ▼
+MongoDB
 ```
-campus-talent-platform/
-├── client/                  # React + Vite frontend
-│   ├── src/                 # App.jsx, App.css, main.jsx, assets
-│   └── .env.example         # Frontend environment template
-├── server/                  # Express + Mongoose backend
-│   ├── scripts/
-│   │   └── seed-demo.js     # Optional demo data (development only)
+
+### Repository layout
+
+```text
+Unicollab/
+├── client/                 # React + Vite application
+│   └── src/                # Views, chat UI, and styles
+├── server/
 │   ├── src/
-│   │   ├── app.js           # Express app (middleware, routes)
-│   │   ├── server.js        # Entry point (DB connect, then listen)
-│   │   ├── config/          # Database and Cloudinary setup
-│   │   ├── controllers/     # Request handlers
-│   │   ├── middleware/      # Auth, role guards, error handling
-│   │   ├── models/          # Mongoose schemas
-│   │   ├── routes/          # Express routers
-│   │   ├── services/        # Business logic
-│   │   ├── utils/           # Shared helpers
-│   │   └── validations/     # Request validation
-│   └── .env.example         # Backend environment template
-├── docs/                    # Project documentation
-└── README.md
+│   │   ├── config/         # MongoDB and Cloudinary configuration
+│   │   ├── controllers/    # HTTP request handlers
+│   │   ├── middleware/     # Authentication and authorization
+│   │   ├── models/         # Mongoose schemas
+│   │   ├── routes/         # REST API routes
+│   │   ├── services/       # Project, chat, and GitHub business logic
+│   │   └── socket/         # Authenticated Socket.IO events
+│   ├── scripts/            # Development/demo data utilities
+│   └── test/               # Node.js test suite
+├── docs/                   # Existing project documentation
+├── read.md                 # Detailed user and local setup guide
+└── LICENSE                 # MIT License
 ```
 
----
+## Technology
 
-## 🚀 Getting Started
+| Area | Technologies |
+|---|---|
+| Frontend | React 19, Vite, React Router, Axios |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT, role and membership authorization |
+| Real-time communication | Socket.IO |
+| File uploads | Cloudinary (optional) |
+| GitHub collaboration | GitHub App OAuth and GitHub REST API (optional) |
+| Testing | Node.js built-in test runner |
+
+## User roles
+
+| Role | Typical capabilities |
+|---|---|
+| **Admin** | Manage student and teacher accounts, platform projects, and platform-wide records |
+| **Teacher** | Mentor projects and manage project tasks |
+| **Student** | Create projects, invite collaborators, accept invitations, collaborate, and update assigned task status |
+
+## Getting Started
 
 ### Prerequisites
 
-- Node.js 18 or higher
-- A free [MongoDB Atlas](https://cloud.mongodb.com) account
+- Node.js compatible with the installed Vite version (Node.js 20.19+ or
+  22.12+ recommended)
+- npm
+- MongoDB Community Server or MongoDB Atlas
+- MongoDB configured as a replica set: project invitation, membership, and chat
+  workflows use transactions
 
-### 1. Clone the repository
+### 1. Get the code
 
-```bash
-git clone https://github.com/Rauneet11/campus-talent-platform.git
-cd campus-talent-platform
+```sh
+git clone https://github.com/TripathiOmkar/Unicollab.git
+cd Unicollab
 ```
 
-### 2. Set up MongoDB Atlas
+The repository URL above is the preferred publication destination. If it has
+not yet been created, create an empty repository under the GitHub account first;
+do not initialize it with another README, license, or `.gitignore` when pushing
+this existing history.
 
-1. Sign in at [cloud.mongodb.com](https://cloud.mongodb.com)
-2. Create a free **M0** cluster (or use an existing one)
-3. **Database Access:** add a database user with Read and Write access
-4. **Network Access:** add your IP address (or `0.0.0.0/0` for development only)
-5. Click **Connect → Drivers → Node.js** and copy the connection string
-6. Replace `<username>`, `<password>` and `<database-name>` in the string
+### 2. Configure MongoDB
 
-Example:
+For local MongoDB, enable a replica set named `rs0` in the MongoDB server
+configuration:
 
+```yaml
+replication:
+  replSetName: rs0
 ```
-MONGO_URI=mongodb+srv://myuser:mypassword@cluster0.abc123.mongodb.net/campus?retryWrites=true&w=majority
+
+Restart MongoDB, then initialize the replica set once:
+
+```sh
+mongosh --eval "rs.initiate()"
 ```
+
+The local connection string is:
+
+```text
+mongodb://127.0.0.1:27017/campus?replicaSet=rs0
+```
+
+MongoDB Atlas deployments support transactions when configured as a replica
+set; use the connection string provided by Atlas instead.
 
 ### 3. Configure environment variables
 
-```bash
-# Backend
-cp server/.env.example server/.env
-# Edit server/.env and fill in MONGO_URI, JWT_SECRET, etc.
+Copy the templates and replace placeholders with your own values. In
+PowerShell:
 
-# Frontend
-cp client/.env.example client/.env
-# Edit client/.env and set VITE_API_URL=http://localhost:3000
+```powershell
+Copy-Item server\.env.example server\.env
+Copy-Item client\.env.example client\.env
 ```
 
-### 4. Install dependencies
+In `server/.env`, set at minimum:
 
-```bash
-cd server && npm install
-cd ../client && npm install
+```dotenv
+PORT=3000
+MONGO_URI=mongodb://127.0.0.1:27017/campus?replicaSet=rs0
+JWT_SECRET=<a-long-random-secret>
+JWT_EXPIRES_IN=1d
+CLIENT_ORIGIN=http://localhost:5173
 ```
 
-### 5. Run the app
+In `client/.env`, configure the API origin:
 
-Backend, in one terminal:
+```dotenv
+VITE_API_URL=http://localhost:3000
+```
 
-```bash
+Cloudinary and GitHub App settings are optional. See
+[`server/.env.example`](server/.env.example) and the
+[backend integration guide](server/README.md) for all settings. Never put
+secrets in frontend `VITE_` variables; those are exposed to the browser.
+
+### 4. Install and run
+
+Install backend and frontend dependencies:
+
+```sh
+cd server
+npm install
+cd ../client
+npm install
+```
+
+Start the backend in one terminal:
+
+```sh
 cd server
 npm run dev
 ```
 
-Frontend, in another terminal:
+Start the frontend in another terminal:
 
-```bash
+```sh
 cd client
 npm run dev
 ```
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5173 |
-| Backend | http://localhost:3000 |
+By default, the frontend is at `http://localhost:5173` and the API is at
+`http://localhost:3000`.
 
----
-### 6. Optional: load demo data (development only)
+### 5. Create the first account
 
-Run this from the `server` folder to create sample users, projects and tasks in the database set by `MONGO_URI`:
+Open the frontend and use **Setup admin** to create the initial administrator.
+Sign in as the admin to create teacher and student accounts. Credentials
+generated during account creation are displayed once; store and share them
+securely.
 
-```bash
-node scripts/seed-demo.js
+For local demonstrations, the server includes `server/scripts/seed-demo.js`.
+Run it only against a development database; it replaces records with demo
+accounts. See [`read.md`](read.md) for the demo login details and the fuller
+user guide. Do not use demo credentials in production.
+
+## Testing and validation
+
+Run the backend tests:
+
+```sh
+cd server
+npm test
 ```
 
-Log in with username `demoadmin` and password `Demo@12345`. Run `node scripts/seed-demo.js --clean` to remove the demo data. The script refuses to run when `NODE_ENV=production`.
+Build the frontend:
 
-## 🔑 First Login
+```sh
+cd client
+npm run build
+```
 
-1. Open the app and click **Setup admin** to create the first admin account
-2. Log in as **Admin**
-3. Create teacher and student accounts from the admin dashboard
-4. Credentials are shown **once** after account creation, so save them securely
+Run the frontend linter:
 
----
+```sh
+npm run lint
+```
 
-## 🔌 API Endpoints
+## Screenshots
 
-| Method | Path | Description |
+Screenshots are not included yet. Add genuine application screenshots here
+after capturing them (for example: admin dashboard, project details/team,
+real-time chat, and student workspace). Do not use mockups as screenshots of
+the running application.
+
+| Admin dashboard | Project team and chat |
+|---|---|
+| _Screenshot to be added_ | _Screenshot to be added_ |
+
+## API and implementation notes
+
+- REST endpoints are mounted under `/api`; authenticated calls use the JWT
+  bearer token.
+- `GET /health` reports API health.
+- Project invitation acceptance and removal run with MongoDB transactions.
+- Chat REST endpoints are under `/api/chat`; Socket.IO shares the API server.
+- Optional GitHub OAuth, account status, repository creation, and repository
+  status endpoints are documented in [`server/README.md`](server/README.md).
+- See [`read.md`](read.md) for the existing detailed user guide and
+  [`server/README.md`](server/README.md) for membership, chat, and GitHub API
+  documentation.
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | Server health check |
-| POST | `/api/auth/login` | Log in |
-| POST | `/api/auth/setup-admin` | Create the initial admin |
-| GET | `/api/admin/dashboard` | Admin statistics |
-| GET / POST | `/api/admin/students` | Manage students |
-| GET / POST | `/api/admin/teachers` | Manage teachers |
-| GET | `/api/projects` | List projects |
-| POST | `/api/projects` | Create a project (student) |
-| GET | `/api/tasks/my` | My tasks |
-| GET | `/api/tasks/all` | All tasks (admin) |
-| GET / PUT | `/api/invitations/my` | Student invitations |
+| `POST` | `/api/auth/login` | Authenticate a user |
+| `POST` | `/api/auth/setup-admin` | Create the initial admin account |
+| `GET` | `/api/projects` | List projects available to the authenticated role |
+| `GET` | `/api/projects/:id` | Read a project the caller may access |
+| `DELETE` | `/api/projects/:projectId/members/:studentId` | Creator-only member removal |
+| `POST` | `/api/invitations` | Send a project invitation |
+| `GET` | `/api/invitations/my` | Read invitations received by the student |
+| `PUT` | `/api/invitations/:id/accept` | Accept an invitation and activate membership |
+| `GET` | `/api/tasks/my` | Read the caller's tasks |
+| `GET` | `/api/chat/projects/:projectId` | Read project conversations and active members |
+| `POST` | `/api/chat/projects/:projectId/direct` | Create or return a private project conversation |
+| `GET` | `/api/chat/conversations/:conversationId/messages` | Read authorized conversation history |
+| `GET` / `POST` | `/api/github/projects/:projectId/...` | Read repository status or create a private repository (optional) |
 
----
+## Security
 
-## ⚙️ Environment Variables
+- Keep `server/.env`, `client/.env`, credentials, and private keys out of Git.
+- Use a unique, high-entropy `JWT_SECRET` and restrict database network access.
+- Keep GitHub App secrets and token-encryption keys on the backend only.
+- Do not use seeded demo accounts or development secrets in production.
+- MongoDB transaction support is required for transactional workflows.
 
-### Backend (`server/.env`)
+## Attribution
 
-| Variable | Required | Description |
-|---|---|---|
-| `MONGO_URI` | ✅ | MongoDB Atlas connection string |
-| `JWT_SECRET` | ✅ | Long random string used to sign tokens |
-| `PORT` | No | HTTP port (default `3000`) |
-| `JWT_EXPIRES_IN` | No | Token expiry (default `1d`) |
-| `CLIENT_ORIGIN` | No | Frontend URL for CORS (default `http://localhost:5173`) |
-| `CLOUDINARY_CLOUD_NAME` | No | File uploads |
-| `CLOUDINARY_API_KEY` | No | File uploads |
-| `CLOUDINARY_API_SECRET` | No | File uploads |
+The existing project README credits **Rauneet Singh** and links to the
+[Rauneet11 GitHub profile](https://github.com/Rauneet11). The project is
+prepared for publication at
+[TripathiOmkar/Unicollab](https://github.com/TripathiOmkar/Unicollab);
+repository ownership does not change author attribution.
 
-### Frontend (`client/.env`)
+## License
 
-| Variable | Required | Description |
-|---|---|---|
-| `VITE_API_URL` | ✅ | Backend API URL |
-
----
-
-## 🔒 Security Notes
-
-- Never commit `.env` files. They are excluded by `.gitignore`.
-- Use a `JWT_SECRET` of at least 64 random characters.
-- `/api/auth/setup-admin` is blocked automatically once any admin exists.
-- In production, API errors never expose stack traces.
-- Auth endpoints are rate limited to 30 requests per 15 minutes per IP.
-- Restrict MongoDB Network Access to specific IPs in production instead of `0.0.0.0/0`.
-
----
-
-## 🎯 Roadmap
-
-- [ ] Live demo deployment
-- [ ] Automated tests for API routes
-- [ ] Email notifications for invitations and task updates
-- [ ] Project progress analytics for teachers and admins
-
----
-
-## 👤 Author
-
-**Rauneet Singh**: MCA student, aspiring data analyst
-
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/rauneet-/)
-[![GitHub](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)](https://github.com/Rauneet11)
-
----
-
-## 📄 License
-
-Released under the [MIT License](LICENSE).
+This project is distributed under the [MIT License](LICENSE).

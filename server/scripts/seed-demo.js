@@ -1,5 +1,5 @@
 /**
- * Demo data seeder for Campus Talent Platform.
+ * Demo data seeder for UniCollab.
  *
  * Place at: server/scripts/seed-demo.js
  * Run from the server folder:

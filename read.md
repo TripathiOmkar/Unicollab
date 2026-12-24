@@ -1,4 +1,4 @@
-# Campus Talent Platform
+# UniCollab – Smart Student Collaboration Platform
 
 This guide explains how to start the frontend and backend, create the first
 admin account, and sign in as an existing user.
@@ -6,7 +6,7 @@ admin account, and sign in as an existing user.
 ## Requirements
 
 - Node.js and npm
-- A MongoDB database (local MongoDB or MongoDB Atlas)
+- MongoDB Community Server and MongoDB Shell (`mongosh`), or MongoDB Atlas
 - Cloudinary credentials if you want to use project file uploads
 
 ## 1. Configure the backend
@@ -22,7 +22,7 @@ Create `server/.env` with your own values:
 
 ```env
 PORT=3000
-MONGO_URI=mongodb_connection_string
+MONGO_URI=mongodb://127.0.0.1:27017/campus?replicaSet=rs0
 JWT_SECRET=replace_with_a_long_random_secret
 JWT_EXPIRES_IN=1d
 CLIENT_ORIGIN=http://localhost:5173
@@ -33,13 +33,33 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-Use a MongoDB connection string for a database you can access. For MongoDB
-Atlas, allow your current IP address in the cluster's network access settings.
-Keep `.env` private; do not publish database passwords, JWT secrets, or
-Cloudinary credentials. Review and rotate any credentials in an existing
-`server/.env` before sharing or deploying the project.
+Configure the local MongoDB server as a replica set because invitation
+acceptance uses MongoDB transactions. Add this to the MongoDB server's
+`mongod.cfg`, restart the service, then initialize it once:
+
+```yaml
+replication:
+  replSetName: rs0
+```
+
+On Windows, restart the service from an Administrator PowerShell window:
+
+```powershell
+Restart-Service MongoDB
+```
+
+Then initialize the replica set once:
+
+```sh
+mongosh --eval "rs.initiate()"
+```
+
+MongoDB creates the `campus` database on its first write. Keep `.env` private;
+do not publish JWT secrets or Cloudinary credentials.
 `CLIENT_ORIGIN` must match the frontend's origin (including protocol and port);
 the value above is the default for local Vite development.
+MongoDB Atlas is also supported; use its connection string and ensure the
+deployment supports replica-set transactions.
 
 Start the backend from the `server` folder:
 
@@ -100,12 +120,34 @@ student or teacher registration flow. If the selected account type does not
 match the credentials, choose the role shown in the error message and sign in
 again.
 
-There is no public sign-up form and no built-in demo account. The first user
-must be created through **Setup admin**. An admin can then create student and
-teacher accounts from their management sections. The generated usernames and
-initial passwords are shown after successful account creation. The initial
-password format is `<username>@password`; share credentials securely and ask
-users to change their passwords.
+There is no public sign-up form. The first user can be created through
+**Setup admin**. An admin can then create student and teacher accounts from
+their management sections. The generated usernames and initial passwords are
+shown after successful account creation. The initial password format is
+`<username>@password`; share credentials securely and ask users to change
+their passwords.
+
+For local demonstrations, run `node scripts/seed-demo.js` from the `server`
+folder. The demo login credentials are:
+
+| Role | Name | Login username / user ID | Password |
+|------|------|--------------------------|----------|
+| Admin | Demo Admin | `demoadmin` | `Demo@12345` |
+| Teacher | Dr. Anita Verma | `demoteacher1` | `Demo@12345` |
+| Teacher | Prof. Rahul Mehta | `demoteacher2` | `Demo@12345` |
+| Teacher | Dr. Sunita Rao | `demoteacher3` | `Demo@12345` |
+| Student | Aarav Sharma | `demostudent1` | `Demo@12345` |
+| Student | Priya Singh | `demostudent2` | `Demo@12345` |
+| Student | Rohan Gupta | `demostudent3` | `Demo@12345` |
+| Student | Neha Verma | `demostudent4` | `Demo@12345` |
+| Student | Karan Patel | `demostudent5` | `Demo@12345` |
+| Student | Sneha Iyer | `demostudent6` | `Demo@12345` |
+| Student | Aditya Rao | `demostudent7` | `Demo@12345` |
+| Student | Meera Nair | `demostudent8` | `Demo@12345` |
+
+These shared demo credentials are for local development only and must not be
+used in production. Seeding replaces existing records with these demo
+usernames.
 
 When creating a student or teacher, an admin can set a login username and
 password directly. Usernames must be 4–20 characters and passwords at least
@@ -113,6 +155,16 @@ password directly. Usernames must be 4–20 characters and passwords at least
 automatically and shown after creation. Admins can later change a username or
 set a new password using the account's **Edit** action; leave the new-password
 field blank to keep the existing password.
+
+The login ID is the username. If an admin leaves the username blank, the app
+builds one from the person's name by lowercasing it, removing spaces and
+punctuation, and adding the first available number (for example,
+`Rahul Sharma` becomes `rahulsharma1`, then `rahulsharma2` if needed). If the
+password is blank, the initial password is `<username>@password`. The
+student's **Roll No** and teacher's **Employee ID** are separate profile
+identifiers, not login IDs. A MongoDB `userId` is also generated internally
+for each account; it is not the username. The table above lists the username
+to enter as the login ID.
 
 After successful login, the dashboard is selected by the account's role:
 admin, student, or teacher. The sidebar navigation is role-specific:
@@ -146,8 +198,7 @@ On a small screen, select **Menu** to open the navigation drawer. Use
   configured.
 - Project owners and authorized admins can review invitations sent for a
   project. Invitation acceptance updates membership and invitation status in a
-  MongoDB transaction; MongoDB must run as a replica set (MongoDB Atlas is
-  supported) for that operation.
+  MongoDB transaction; MongoDB must run as a replica set for that operation.
 - Teachers mentoring a project and admins can create tasks for its current
   members. The existing `assignedBy` teacher field retains the project mentor;
   `createdByUser` records the actual authenticated creator.
@@ -156,8 +207,8 @@ On a small screen, select **Menu** to open the navigation drawer. Use
 
 - **Cannot connect to the server:** make sure the backend terminal is running
   and `VITE_API_URL` points to it.
-- **Database connection fails:** check `MONGO_URI` and, for Atlas, the network
-  access allowlist.
+- **Database connection fails:** check that `MONGO_URI` points to a running
+  MongoDB replica set; for Atlas, also check the network access allowlist.
 - **Login says the user is not found or the password is invalid:** confirm the
   account was created in the same MongoDB database the backend is using.
 - **Login says the account is inactive:** ask an admin to activate it.

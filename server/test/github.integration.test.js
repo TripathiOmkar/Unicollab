@@ -57,7 +57,7 @@ test("GitHub repository creation always requests a private user repository", asy
 
   const repository = await githubApi.createPrivateUserRepository("token", {
     name: "campus-project-12345678",
-    description: "Campus Talent Platform project 123",
+    description: "UniCollab project 123",
   });
 
   assert.equal(requestUrl, "https://api.github.com/user/repos");

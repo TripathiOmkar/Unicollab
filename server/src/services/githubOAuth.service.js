@@ -247,7 +247,7 @@ const saveGitHubConnection = async (userId, tokenPayload, githubUser) => {
     if (error.code === 11000) {
       throw new GitHubOAuthError(
         409,
-        "This GitHub account is already connected to another Campus Talent Platform account."
+        "This GitHub account is already connected to another UniCollab account."
       );
     }
     throw error;

@@ -2,6 +2,8 @@
 # ENVIRONMENT FILES — NEVER COMMIT THESE
 # ==========================================
 .env
+.env.*
+!.env.example
 .env.local
 .env.development
 .env.production
@@ -50,3 +52,13 @@ Thumbs.db
 uploads/
 tmp/
 temp/
+
+# ==========================================
+# PRIVATE KEYS / CREDENTIAL FILES
+# ==========================================
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json

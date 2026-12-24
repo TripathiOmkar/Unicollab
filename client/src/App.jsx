@@ -234,9 +234,9 @@ function PublicLayout() {
     <div className="public-layout">
       <header className="topbar">
         <div className="brand-wrap">
-          <div className="brand-mark">CT</div>
+          <div className="brand-mark">UC</div>
           <div>
-            <p className="eyebrow">Campus Talent Platform</p>
+            <p className="eyebrow">UniCollab</p>
             <h1>Student collaboration and mentoring hub</h1>
           </div>
         </div>

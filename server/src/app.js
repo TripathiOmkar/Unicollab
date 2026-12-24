@@ -129,7 +129,7 @@ app.use("/api/github",           githubRoutes);
 app.get("/health", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "Campus Talent Platform API is running.",
+    message: "UniCollab API is running.",
     timestamp: new Date().toISOString(),
   });
 });
@@ -137,7 +137,7 @@ app.get("/health", (_req, res) => {
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
-    message: "Campus Talent Platform API",
+    message: "UniCollab API",
   });
 });
 

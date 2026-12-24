@@ -157,7 +157,7 @@ const createProjectGitHubRepository = async (projectId, creatorUserId) => {
       creatorUserId
     );
     const repositoryName = slugifyProjectName(project.title, project._id);
-    const description = `Campus Talent Platform project ${project._id}`;
+    const description = `UniCollab project ${project._id}`;
     let repository;
 
     try {
