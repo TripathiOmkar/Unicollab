@@ -274,10 +274,18 @@ service environment settings:
 |---|---|
 | `NODE_ENV` | `production` |
 | `MONGO_URI` | Atlas connection string from Atlas → **Connect** → **Drivers**. Use the database user credentials created under **Database Access**. |
-| `JWT_SECRET` | Generate a unique random secret of at least 32 characters; Render can generate this value. |
+| `JWT_SECRET` | Recommended: keep Render's generated persistent secret. If absent, the server creates an ephemeral runtime key and invalidates tokens on restart. |
 | `JWT_EXPIRES_IN` | `1d` (optional; this is the application default) |
 | `CLIENT_ORIGIN` | Exact static-site origin, e.g. `https://unicollab-client.onrender.com` (no trailing slash). |
 | `PORT` | Do not set manually; Render provides it. |
+
+`MONGO_URI` is the only required secret/configuration value that blocks server
+startup. If `JWT_SECRET` is absent, the server generates a secure ephemeral
+secret and warns that tokens will be invalidated at restart; keep the generated
+Render value for stable sessions. `NODE_ENV` defaults to `production` when
+unset. `CLIENT_ORIGIN` is optional for process startup, but must be configured
+to the frontend's HTTPS origin for browser API and Socket.IO access. The server
+does not log secret values.
 
 **Frontend (`unicollab-client`)**
 

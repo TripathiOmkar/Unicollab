@@ -1,10 +1,10 @@
 const DEFAULT_DEVELOPMENT_ORIGIN = "http://localhost:5173";
 
-const getClientOrigins = () => {
-  const configuredOrigins = process.env.CLIENT_ORIGIN;
+const getClientOrigins = (env = process.env) => {
+  const configuredOrigins = env.CLIENT_ORIGIN;
   if (!configuredOrigins) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("CLIENT_ORIGIN must be set in production.");
+    if (env.NODE_ENV === "production") {
+      return [];
     }
     return [DEFAULT_DEVELOPMENT_ORIGIN];
   }
@@ -29,7 +29,7 @@ const getClientOrigins = () => {
     if (
       parsedOrigin.origin !== origin ||
       (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") ||
-      (process.env.NODE_ENV === "production" && parsedOrigin.protocol !== "https:")
+      (env.NODE_ENV === "production" && parsedOrigin.protocol !== "https:")
     ) {
       throw new Error("CLIENT_ORIGIN must contain exact HTTPS origins in production.");
     }

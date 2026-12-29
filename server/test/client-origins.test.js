@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { getClientOrigins } = require("../src/config/clientOrigins");
+const { validateEnvironment } = require("../src/config/environment");
 
 const originalNodeEnv = process.env.NODE_ENV;
 const originalClientOrigin = process.env.CLIENT_ORIGIN;
@@ -25,7 +26,7 @@ test("development uses the local frontend origin when none is configured", () =>
 test("production requires exact HTTPS frontend origins", () => {
   process.env.NODE_ENV = "production";
   delete process.env.CLIENT_ORIGIN;
-  assert.throws(getClientOrigins, /CLIENT_ORIGIN must be set/);
+  assert.deepEqual(getClientOrigins(), []);
 
   process.env.CLIENT_ORIGIN = "https://app.example,https://admin.example";
   assert.deepEqual(getClientOrigins(), [
@@ -43,4 +44,35 @@ test("missing MongoDB URI is reported without terminating the process", async ()
   delete process.env.MONGO_URI;
 
   await assert.rejects(connectDB(), /MONGO_URI environment variable is required/);
+});
+
+test("startup validation reports all missing required variables together", () => {
+  assert.throws(
+    () => validateEnvironment({ NODE_ENV: "production" }),
+    /MONGO_URI/
+  );
+});
+
+test("startup validation accepts the configured production environment", () => {
+  const config = validateEnvironment({
+    NODE_ENV: "production",
+    MONGO_URI: "mongodb+srv://user:password@example.mongodb.net/app",
+    JWT_SECRET: "x".repeat(64),
+    CLIENT_ORIGIN: "https://unicollab-client.onrender.com",
+    PORT: "10000",
+  });
+
+  assert.deepEqual(config, {
+    port: 10000,
+    clientOrigins: ["https://unicollab-client.onrender.com"],
+  });
+});
+
+test("production can start without CLIENT_ORIGIN or JWT_SECRET", () => {
+  const config = validateEnvironment({
+    NODE_ENV: "production",
+    MONGO_URI: "mongodb://example.invalid/app",
+  });
+
+  assert.deepEqual(config, { port: 3000, clientOrigins: [] });
 });

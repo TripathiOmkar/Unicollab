@@ -2,18 +2,20 @@
 if (process.env.NODE_ENV !== "production") {
   require("dotenv").config();
 }
+if (!process.env.NODE_ENV) {
+  process.env.NODE_ENV = "production";
+}
 
 const http = require("http");
 const { Server } = require("socket.io");
 const { connectDB, disconnectDB } = require("./config/db");
-const { getClientOrigins } = require("./config/clientOrigins");
+const { validateEnvironment } = require("./config/environment");
+const { ensureJwtSecret } = require("./config/jwtSecret");
 const { initializeChatSocket } = require("./socket/chat.socket");
 const {
   startGitHubSyncWorker,
   stopGitHubSyncWorker,
 } = require("./services/githubIntegration.service");
-
-const PORT = Number(process.env.PORT || 3000);
 
 // ============================================================
 // BOOT SEQUENCE
@@ -23,24 +25,20 @@ const PORT = Number(process.env.PORT || 3000);
 // before the database is ready.
 
 const start = async () => {
-  if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-    throw new Error("PORT must be a valid TCP port.");
+  const { port, clientOrigins } = validateEnvironment();
+  ensureJwtSecret();
+  if (clientOrigins.length === 0) {
+    console.warn(
+      "[Security] CLIENT_ORIGIN is not configured; browser requests from other origins will not be allowed."
+    );
   }
-  if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET environment variable is required.");
-  }
-  if (process.env.NODE_ENV === "production" && process.env.JWT_SECRET.length < 32) {
-    throw new Error("JWT_SECRET must be at least 32 characters in production.");
-  }
-
-  const allowedOrigins = getClientOrigins();
   await connectDB();
 
   const app = require("./app");
   const server = http.createServer(app);
   const io = new Server(server, {
     cors: {
-      origin: allowedOrigins,
+      origin: clientOrigins,
       credentials: true,
     },
     maxHttpBufferSize: 64 * 1024,
@@ -48,8 +46,8 @@ const start = async () => {
   initializeChatSocket(io);
   startGitHubSyncWorker();
 
-  server.listen(PORT, "0.0.0.0", () => {
-    console.log(`[Server] Listening on port ${PORT}.`);
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`[Server] Listening on port ${port}.`);
   });
 
   // ============================================================
