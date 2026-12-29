@@ -1,16 +1,19 @@
-require("dotenv").config();
+// Render injects production variables directly; only load .env for local use.
+if (process.env.NODE_ENV !== "production") {
+  require("dotenv").config();
+}
 
 const http = require("http");
 const { Server } = require("socket.io");
 const { connectDB, disconnectDB } = require("./config/db");
-const app = require("./app");
+const { getClientOrigins } = require("./config/clientOrigins");
 const { initializeChatSocket } = require("./socket/chat.socket");
 const {
   startGitHubSyncWorker,
   stopGitHubSyncWorker,
 } = require("./services/githubIntegration.service");
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 // ============================================================
 // BOOT SEQUENCE
@@ -20,13 +23,21 @@ const PORT = process.env.PORT || 3000;
 // before the database is ready.
 
 const start = async () => {
+  if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+    throw new Error("PORT must be a valid TCP port.");
+  }
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET environment variable is required.");
+  }
+  if (process.env.NODE_ENV === "production" && process.env.JWT_SECRET.length < 32) {
+    throw new Error("JWT_SECRET must be at least 32 characters in production.");
+  }
+
+  const allowedOrigins = getClientOrigins();
   await connectDB();
 
+  const app = require("./app");
   const server = http.createServer(app);
-  const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
   const io = new Server(server, {
     cors: {
       origin: allowedOrigins,
@@ -37,8 +48,8 @@ const start = async () => {
   initializeChatSocket(io);
   startGitHubSyncWorker();
 
-  server.listen(PORT, () => {
-    console.log(`[Server] Listening on http://localhost:${PORT}`);
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`[Server] Listening on port ${PORT}.`);
   });
 
   // ============================================================

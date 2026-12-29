@@ -5,15 +5,18 @@
   "license": "ISC",
   "author": "",
   "type": "commonjs",
-  "main": "index.js",
+  "main": "src/server.js",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "postinstall": "npm --prefix server install --omit=dev",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "dev": "npm --prefix server run dev",
+    "test": "npm --prefix server test"
   },
-  "dependencies": {
-    "jsonwebtoken": "^9.0.3"
+  "engines": {
+    "node": ">=22.12.0 <27",
+    "npm": ">=10"
   }
 }

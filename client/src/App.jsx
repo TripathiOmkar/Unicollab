@@ -24,7 +24,7 @@ import {
 import ProjectChat from './ProjectChat.jsx';
 import './App.css';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_BASE = import.meta.env.VITE_API_URL || '';
 const api = axios.create({ baseURL: API_BASE, timeout: 15000 });
 
 const tokenKey = 'campus-token';
@@ -74,18 +74,6 @@ function SkeletonGrid({ count = 3 }) {
   return (
     <div className="skeleton-grid">
       {Array.from({ length: count }, (_, i) => <SkeletonCard key={i} />)}
-    </div>
-  );
-}
-
-// =========================================================
-// PROGRESS BAR COMPONENT
-// =========================================================
-function ProgressBar({ value }) {
-  const pct = parseInt(value, 10) || 0;
-  return (
-    <div className="progress-bar-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-      <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -479,7 +467,7 @@ function AppShell({ user, onLogout, children }) {
 }
 
 function DashboardView({ user, showToast }) {
-  if (user.role === 'admin') return <AdminDashboard section="dashboard" showToast={showToast} />;
+  if (user.role === 'admin') return <AdminDashboard section="dashboard" />;
   if (user.role === 'student') return <StudentDashboard showToast={showToast} />;
   if (user.role === 'teacher') return <TeacherDashboard showToast={showToast} />;
   return <Navigate to="/login" replace />;
@@ -501,10 +489,10 @@ function WorkspaceView({ user, showToast }) {
     return <Navigate to="/dashboard" replace />;
   }
   if (['students', 'teachers', 'projects'].includes(section) && user.role === 'admin') {
-    return <AdminDashboard section={section} showToast={showToast} />;
+    return <AdminDashboard section={section} />;
   }
   if (section === 'tasks' || section === 'my-tasks') {
-    return <TaskManagementView user={user} showToast={showToast} />;
+    return <TaskManagementView user={user} />;
   }
   if (section === 'invitations') {
     return user.role === 'student'
@@ -517,7 +505,7 @@ function WorkspaceView({ user, showToast }) {
   return <Navigate to="/dashboard" replace />;
 }
 
-function AdminDashboard({ section = 'dashboard', showToast }) {
+function AdminDashboard({ section = 'dashboard' }) {
   const [stats, setStats] = useState({
     students: 0,
     teachers: 0,
@@ -1193,7 +1181,7 @@ function AdminDashboard({ section = 'dashboard', showToast }) {
   );
 }
 
-function TaskManagementView({ user, showToast }) {
+function TaskManagementView({ user }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');

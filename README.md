@@ -255,6 +255,59 @@ Run the frontend linter:
 npm run lint
 ```
 
+## Production deployment on Render
+
+The root `render.yaml` defines two independent services:
+
+| Service | Root directory | Build command | Start / publish |
+|---|---|---|---|
+| `unicollab-api` (Node web service) | `server` | `npm ci` | `npm start`; health check `/api/health`; Node `26.15.1` |
+| `unicollab-client` (static site) | `client` | `npm ci && npm run build` | Publish `dist`; SPA routes rewrite to `/index.html`; Node `26.15.1` |
+
+Create the two services from the Blueprint (`New` → `Blueprint`), or configure
+them manually with the table above. Set the following values in the Render
+service environment settings:
+
+**Backend (`unicollab-api`)**
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `MONGO_URI` | Atlas connection string from Atlas → **Connect** → **Drivers**. Use the database user credentials created under **Database Access**. |
+| `JWT_SECRET` | Generate a unique random secret of at least 32 characters; Render can generate this value. |
+| `JWT_EXPIRES_IN` | `1d` (optional; this is the application default) |
+| `CLIENT_ORIGIN` | Exact static-site origin, e.g. `https://unicollab-client.onrender.com` (no trailing slash). |
+| `PORT` | Do not set manually; Render provides it. |
+
+**Frontend (`unicollab-client`)**
+
+| Variable | Value |
+|---|---|
+| `VITE_API_URL` | Backend public origin, e.g. `https://unicollab-api.onrender.com` (no trailing slash). This is a public URL, not a secret. |
+
+After both services are created, copy the actual frontend URL into backend
+`CLIENT_ORIGIN`, and the actual backend URL into frontend `VITE_API_URL`, then
+redeploy both. Never put database credentials, JWT secrets, or provider secrets
+in frontend `VITE_` variables.
+
+In MongoDB Atlas, create a database user and allow the Render service to reach
+the cluster through **Network Access**. Prefer restricting access to known
+egress IPs when the Render plan provides them. If using a plan without fixed
+egress IPs, `0.0.0.0/0` may be required; use a strong database password and a
+least-privilege database user. Percent-encode special characters in the
+database username or password when inserting them into the URI. The app
+requires Atlas transaction support for invitation and chat workflows. The
+server will not listen until its MongoDB connection succeeds.
+
+Optional backend-only integrations: Cloudinary uploads use
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
+GitHub OAuth uses `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`,
+`GITHUB_APP_CALLBACK_URL` (the API URL plus `/api/github/oauth/callback`), and
+`GITHUB_TOKEN_ENCRYPTION_KEY`. See [server/README.md](server/README.md) for
+GitHub App setup. These integrations can remain unconfigured if unused.
+
+`GET /api/health` (also available at `/health`) is the API health check.
+
 ## Screenshots
 
 Screenshots are not included yet. Add genuine application screenshots here
@@ -270,7 +323,7 @@ the running application.
 
 - REST endpoints are mounted under `/api`; authenticated calls use the JWT
   bearer token.
-- `GET /health` reports API health.
+- `GET /api/health` and `GET /health` report API health.
 - Project invitation acceptance and removal run with MongoDB transactions.
 - Chat REST endpoints are under `/api/chat`; Socket.IO shares the API server.
 - Optional GitHub OAuth, account status, repository creation, and repository

@@ -1,0 +1,46 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { getClientOrigins } = require("../src/config/clientOrigins");
+
+const originalNodeEnv = process.env.NODE_ENV;
+const originalClientOrigin = process.env.CLIENT_ORIGIN;
+const originalMongoUri = process.env.MONGO_URI;
+
+test.afterEach(() => {
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalNodeEnv;
+  if (originalClientOrigin === undefined) delete process.env.CLIENT_ORIGIN;
+  else process.env.CLIENT_ORIGIN = originalClientOrigin;
+  if (originalMongoUri === undefined) delete process.env.MONGO_URI;
+  else process.env.MONGO_URI = originalMongoUri;
+});
+
+test("development uses the local frontend origin when none is configured", () => {
+  process.env.NODE_ENV = "development";
+  delete process.env.CLIENT_ORIGIN;
+
+  assert.deepEqual(getClientOrigins(), ["http://localhost:5173"]);
+});
+
+test("production requires exact HTTPS frontend origins", () => {
+  process.env.NODE_ENV = "production";
+  delete process.env.CLIENT_ORIGIN;
+  assert.throws(getClientOrigins, /CLIENT_ORIGIN must be set/);
+
+  process.env.CLIENT_ORIGIN = "https://app.example,https://admin.example";
+  assert.deepEqual(getClientOrigins(), [
+    "https://app.example",
+    "https://admin.example",
+  ]);
+  process.env.CLIENT_ORIGIN = "http://app.example";
+  assert.throws(getClientOrigins, /exact HTTPS origins/);
+  process.env.CLIENT_ORIGIN = "https://app.example/path";
+  assert.throws(getClientOrigins, /exact HTTPS origins/);
+});
+
+test("missing MongoDB URI is reported without terminating the process", async () => {
+  const { connectDB } = require("../src/config/db");
+  delete process.env.MONGO_URI;
+
+  await assert.rejects(connectDB(), /MONGO_URI environment variable is required/);
+});

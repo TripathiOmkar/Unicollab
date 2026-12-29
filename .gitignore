@@ -3,6 +3,8 @@
 # ==========================================
 .env
 .env.*
+.env.keys
+.env.keys.*
 !.env.example
 .env.local
 .env.development

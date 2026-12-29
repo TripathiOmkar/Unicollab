@@ -3,6 +3,7 @@ const GitHubAccount = require("../models/GitHubAccount");
 const GitHubOAuthState = require("../models/GitHubOAuthState");
 const githubApi = require("./githubApi.service");
 const { decryptSecret, encryptSecret, hashState } = require("./githubCrypto.service");
+const { getClientOrigins } = require("../config/clientOrigins");
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
@@ -53,12 +54,6 @@ const getGitHubConfiguration = () => {
   };
 };
 
-const getAllowedFrontendOrigins = () =>
-  (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
 const normalizeReturnPath = (returnPath) => {
   if (
     typeof returnPath !== "string" ||
@@ -70,7 +65,7 @@ const normalizeReturnPath = (returnPath) => {
     return "/";
   }
 
-  const origin = new URL(getAllowedFrontendOrigins()[0]).origin;
+  const origin = getClientOrigins()[0];
   const destination = new URL(returnPath, origin);
   return destination.origin === origin
     ? `${destination.pathname}${destination.search}${destination.hash}`

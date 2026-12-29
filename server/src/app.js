@@ -3,8 +3,15 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
+const path = require("path");
+const fs = require("fs");
+const { getClientOrigins } = require("./config/clientOrigins");
 
 const app = express();
+
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 
 // ============================================================
 // SECURITY MIDDLEWARE
@@ -23,10 +30,7 @@ if (process.env.NODE_ENV !== "test") {
 }
 
 // CORS — restrict to the configured frontend origin
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
+const allowedOrigins = getClientOrigins();
 
 app.use(
   cors({
@@ -126,7 +130,7 @@ app.use("/api/github",           githubRoutes);
 // HEALTH CHECK
 // ============================================================
 
-app.get("/health", (_req, res) => {
+app.get(["/health", "/api/health"], (_req, res) => {
   res.status(200).json({
     success: true,
     message: "UniCollab API is running.",
@@ -135,11 +139,42 @@ app.get("/health", (_req, res) => {
 });
 
 app.get("/", (_req, res) => {
+  if (process.env.NODE_ENV !== "production") {
+    return res.status(200).json({
+      success: true,
+      message: "UniCollab API",
+    });
+  }
+
+  const clientIndex = path.resolve(__dirname, "../../client/dist/index.html");
+  if (fs.existsSync(clientIndex)) {
+    return res.sendFile(clientIndex);
+  }
+
   res.status(200).json({
     success: true,
     message: "UniCollab API",
   });
 });
+
+// Serve the built React application and support client-side routes.
+if (process.env.NODE_ENV === "production") {
+  const clientDist = path.resolve(__dirname, "../../client/dist");
+  if (fs.existsSync(clientDist)) {
+    app.use(express.static(clientDist, {
+      index: false,
+      maxAge: "1d",
+      immutable: false,
+    }));
+
+    app.get("*splat", (req, res, next) => {
+      if (req.path.startsWith("/api/") || req.path === "/health") {
+        return next();
+      }
+      return res.sendFile(path.join(clientDist, "index.html"));
+    });
+  }
+}
 
 // ============================================================
 // 404 HANDLER
