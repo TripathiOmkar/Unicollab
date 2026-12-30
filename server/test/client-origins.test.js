@@ -43,7 +43,7 @@ test("missing MongoDB URI is reported without terminating the process", async ()
   const { connectDB } = require("../src/config/db");
   delete process.env.MONGO_URI;
 
-  await assert.rejects(connectDB(), /MONGO_URI environment variable is required/);
+  await assert.rejects(connectDB(), /Missing required environment variable: MONGO_URI/);
 });
 
 test("startup validation reports all missing required variables together", () => {

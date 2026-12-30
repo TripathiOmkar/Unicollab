@@ -2,10 +2,9 @@ services:
   - type: web
     name: unicollab-api
     runtime: node
-    rootDir: server
-    buildCommand: npm ci
-    startCommand: npm start
-    healthCheckPath: /api/health
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: 26.15.1
@@ -18,20 +17,6 @@ services:
       - key: JWT_EXPIRES_IN
         value: 1d
       - key: CLIENT_ORIGIN
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
-        sync: false
-      - key: GITHUB_APP_CLIENT_ID
-        sync: false
-      - key: GITHUB_APP_CLIENT_SECRET
-        sync: false
-      - key: GITHUB_APP_CALLBACK_URL
-        sync: false
-      - key: GITHUB_TOKEN_ENCRYPTION_KEY
         sync: false
   - type: web
     name: unicollab-client

@@ -261,7 +261,7 @@ The root `render.yaml` defines two independent services:
 
 | Service | Root directory | Build command | Start / publish |
 |---|---|---|---|
-| `unicollab-api` (Node web service) | `server` | `npm ci` | `npm start`; health check `/api/health`; Node `26.15.1` |
+| `unicollab-api` (Node web service) | repository root | `npm install` (root postinstall installs backend runtime dependencies) | `node src/server.js`; health check `/health`; Node `26.15.1` |
 | `unicollab-client` (static site) | `client` | `npm ci && npm run build` | Publish `dist`; SPA routes rewrite to `/index.html`; Node `26.15.1` |
 
 Create the two services from the Blueprint (`New` → `Blueprint`), or configure
@@ -279,13 +279,14 @@ service environment settings:
 | `CLIENT_ORIGIN` | Exact static-site origin, e.g. `https://unicollab-client.onrender.com` (no trailing slash). |
 | `PORT` | Do not set manually; Render provides it. |
 
-`MONGO_URI` is the only required secret/configuration value that blocks server
-startup. If `JWT_SECRET` is absent, the server generates a secure ephemeral
-secret and warns that tokens will be invalidated at restart; keep the generated
-Render value for stable sessions. `NODE_ENV` defaults to `production` when
-unset. `CLIENT_ORIGIN` is optional for process startup, but must be configured
-to the frontend's HTTPS origin for browser API and Socket.IO access. The server
-does not log secret values.
+`MONGO_URI` is the only required database configuration value that blocks
+server startup. `MONGODB_URI` and MongoDB-formatted `DATABASE_URL` are accepted
+as aliases when `MONGO_URI` is absent. If `JWT_SECRET` is absent, the server
+generates a secure ephemeral secret and warns that tokens will be invalidated
+at restart; keep the generated Render value for stable sessions. `NODE_ENV`
+defaults to `production` when unset. `CLIENT_ORIGIN` is optional for process
+startup, but must be configured to the frontend's HTTPS origin for browser API
+and Socket.IO access. The server does not log secret values.
 
 **Frontend (`unicollab-client`)**
 

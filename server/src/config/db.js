@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { resolveMongoUri } = require("./mongoUri");
 
 mongoose.connection.on("disconnected", () => {
   console.warn("[DB] MongoDB connection lost; waiting for Mongoose to reconnect.");
@@ -13,9 +14,11 @@ mongoose.connection.on("reconnected", () => {
 // ============================================================
 
 const connectDB = async () => {
-  const mongoUri = (process.env.MONGO_URI || "").trim();
+  const mongoUri = resolveMongoUri(process.env);
   if (!mongoUri) {
-    throw new Error("MONGO_URI environment variable is required.");
+    throw new Error(
+      "Missing required environment variable: MONGO_URI. Set it in the Render Dashboard environment. MONGODB_URI and DATABASE_URL are also accepted aliases."
+    );
   }
 
   try {
