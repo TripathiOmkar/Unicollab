@@ -56,7 +56,7 @@ test("startup validation reports all missing required variables together", () =>
 test("startup validation accepts the configured production environment", () => {
   const config = validateEnvironment({
     NODE_ENV: "production",
-    MONGO_URI: "mongodb+srv://user:password@example.mongodb.net/app",
+    MONGO_URI: "mongodb+srv://cluster.invalid/app",
     JWT_SECRET: "x".repeat(64),
     CLIENT_ORIGIN: "https://unicollab-client.onrender.com",
     PORT: "10000",

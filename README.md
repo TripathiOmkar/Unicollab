@@ -162,6 +162,32 @@ mongodb://127.0.0.1:27017/campus?replicaSet=rs0
 MongoDB Atlas deployments support transactions when configured as a replica
 set; use the connection string provided by Atlas instead.
 
+When setting `MONGO_URI`, include the database name before the query string.
+For example, use `/campus` for the existing local database name or
+`/unicollab_prod` for a new production database namespace. A URI ending only
+in `.mongodb.net/` leaves the database selection ambiguous and may cause
+Mongoose to use the `test` database.
+
+The local database URI in `server/.env` and the Atlas URI in Render are
+independent settings. No application startup script copies, resets, or drops
+database records. To migrate local data, back it up first and restore it to a
+new/empty Atlas database namespace; do not use `mongorestore --drop`:
+
+```powershell
+$LocalDb = "campus"
+$AtlasDb = "unicollab_prod"
+$BackupPath = ".\unicollab-backup"
+$env:LOCAL_MONGO_URI = "mongodb://127.0.0.1:27017/?replicaSet=rs0"
+$env:ATLAS_MONGO_URI = "<your Atlas connection string>"
+
+mongodump --uri $env:LOCAL_MONGO_URI --db $LocalDb --out $BackupPath
+mongorestore --uri $env:ATLAS_MONGO_URI --nsFrom "$LocalDb.*" --nsTo "$AtlasDb.*" "$BackupPath\$LocalDb"
+```
+
+Verify collection counts and indexes in Atlas before changing Render's
+`MONGO_URI` to the Atlas URI with the `$AtlasDb` database name. Keep the local
+database and backup until production data has been verified.
+
 ### 3. Configure environment variables
 
 Copy the templates and replace placeholders with your own values. In
