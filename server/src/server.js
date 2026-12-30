@@ -1,6 +1,6 @@
 // Render injects production variables directly; only load .env for local use.
 if (process.env.NODE_ENV !== "production") {
-  require("dotenv").config();
+  require("dotenv").config({ override: false });
 }
 if (!process.env.NODE_ENV) {
   process.env.NODE_ENV = "production";

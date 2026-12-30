@@ -302,7 +302,7 @@ service environment settings:
 | `MONGO_URI` | Atlas connection string from Atlas → **Connect** → **Drivers**. Use the database user credentials created under **Database Access**. |
 | `JWT_SECRET` | Recommended: keep Render's generated persistent secret. If absent, the server creates an ephemeral runtime key and invalidates tokens on restart. |
 | `JWT_EXPIRES_IN` | `1d` (optional; this is the application default) |
-| `CLIENT_ORIGIN` | Exact static-site origin, e.g. `https://unicollab-client.onrender.com` (no trailing slash). |
+| `CLIENT_ORIGIN` | Static-site HTTPS origin, e.g. `https://unicollab-client.onrender.com`; comma-separated origins and a trailing slash are accepted. |
 | `PORT` | Do not set manually; Render provides it. |
 
 `MONGO_URI` is the only required database configuration value that blocks

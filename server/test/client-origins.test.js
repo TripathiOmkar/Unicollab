@@ -39,6 +39,18 @@ test("production requires exact HTTPS frontend origins", () => {
   assert.throws(getClientOrigins, /exact HTTPS origins/);
 });
 
+test("production normalizes whitespace and trailing slashes in frontend origins", () => {
+  const env = {
+    NODE_ENV: "production",
+    CLIENT_ORIGIN: " https://app.example/ , https://admin.example/// ",
+  };
+
+  assert.deepEqual(getClientOrigins(env), [
+    "https://app.example",
+    "https://admin.example",
+  ]);
+});
+
 test("missing MongoDB URI is reported without terminating the process", async () => {
   const { connectDB } = require("../src/config/db");
   delete process.env.MONGO_URI;

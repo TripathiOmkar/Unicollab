@@ -27,7 +27,9 @@ const getClientOrigins = (env = process.env) => {
     }
 
     if (
-      parsedOrigin.origin !== origin ||
+      !/^\/+$/.test(parsedOrigin.pathname) ||
+      parsedOrigin.search ||
+      parsedOrigin.hash ||
       (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") ||
       (env.NODE_ENV === "production" && parsedOrigin.protocol !== "https:")
     ) {

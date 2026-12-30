@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { resolveMongoUri } = require("../src/config/mongoUri");
 const { validateEnvironment } = require("../src/config/environment");
+const { describeMongoConnectionError } = require("../src/config/db");
 
 test("prefers MONGO_URI and normalizes whitespace", () => {
   const env = {
@@ -36,4 +37,27 @@ test("rejects aliases that are not MongoDB connection strings", () => {
     () => resolveMongoUri({ DATABASE_URL: "postgres://example.invalid/app" }),
     /must start with mongodb:\/\/ or mongodb\+srv:\/\//
   );
+});
+
+test("MongoDB startup errors are classified without logging URI details", () => {
+  const parseError = new Error("invalid connection string");
+  parseError.name = "MongoParseError";
+  assert.match(describeMongoConnectionError(parseError), /MongoParseError/);
+
+  const dnsError = new Error("getaddrinfo ENOTFOUND");
+  dnsError.code = "ENOTFOUND";
+  const selectionError = new Error("server selection failed");
+  selectionError.name = "MongooseServerSelectionError";
+  selectionError.reason = {
+    servers: new Map([["cluster.invalid", { error: dnsError }]]),
+  };
+  assert.match(describeMongoConnectionError(selectionError), /DNS\/SRV lookup failed/);
+
+  const authError = new Error("Authentication failed");
+  authError.code = 18;
+  assert.match(describeMongoConnectionError(authError), /authentication failed/i);
+
+  const networkError = new Error("server selection timed out");
+  networkError.name = "MongooseServerSelectionError";
+  assert.match(describeMongoConnectionError(networkError), /Network Access/);
 });
